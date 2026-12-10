@@ -22,7 +22,7 @@
       "tier": "advisory"
     },
     {
-      "match": "Monitor|run health|Weekly review|performance",
+      "match": "Monitor|watcher|run health|Weekly review|performance",
       "tier": "oversight"
     },
     {
@@ -61,9 +61,9 @@
       ]
     },
     {
-      "name": "Software Dev Team – planner, builder and reviewer",
+      "name": "Software Dev Team – Claude in GitHub",
       "tier": "worker",
-      "runsOn": "Scheduled Dev runs that are not Claude cloud scheduled tasks on this account (probably the Claude desktop app's local scheduled tasks: to confirm)",
+      "runsOn": "Claude in GitHub Actions on Maxwell-Partners/Advisor-Ai-Assistant (@claude runs and the 4-hourly Dev run, both in PR #326, not yet merged). Seen through the daily Dev run watcher's '[Agent summary] Software Dev' email.",
       "evidence": {
         "query": "[Agent summary] Software Dev"
       },
