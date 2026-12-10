@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Praxagentic bot oversight</title>
+<meta name="claude:search" content="A live oversight board for a fleet of AI agents and scheduled bots. It finds every bot, shows what each one reads from and sends to, what it produces, and flags failed runs and broken connections. Views include a fleet map, an architecture diagram of all bots by tier, and a connections table with fixes. Similar to a service map or agent topology view in monitoring tools.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact control room; black and white Praxagentic brand, no status colours.
+   IDEA: an engineer's wiring schedule: every bot, every wire, every break marked.
+   PICTURE: the fleet map rows and the dark architecture diagram drawn from live data.
+   COLOUR and TYPE: white ground, ink #0A0A0A, greys; Instrument Serif titles, Inter Tight, IBM Plex Mono labels.
+   LAYOUT: header band, tabs, one view at a time, detail drawer on the right. */
+:root{color-scheme:light;--bg:#fff;--ink:#0A0A0A;--mut:#595959;--line:#D9D9D9;--soft:#F2F2F2;--serif:'Instrument Serif',Georgia,serif;--sans:'Inter Tight','Helvetica Neue',Arial,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+:root[data-theme=dark]{--bg:#0A0A0A;--ink:#fff;--mut:#A6A6A6;--line:#333;--soft:#161616;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.06em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:28px max(4vw,16px) 0;border-bottom:2px solid var(--ink)}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+h1{font:400 clamp(34px,4.4vw,52px)/1.05 var(--serif);margin:0;text-wrap:balance}
+.lede{margin:6px 0 0;color:var(--mut);max-width:70ch}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--bg)}
+.btn.solid{background:var(--ink);color:var(--bg)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0;margin:22px 0 0;border-top:1px solid var(--line)}
+.stat{padding:12px 16px 14px 0}
+.stat b{display:block;font:600 30px/1.1 var(--sans)}
+.stat.bad b{text-decoration:underline 3px;text-underline-offset:5px}
+.tabs{display:flex;gap:0;margin-top:18px;overflow-x:auto}
+.tabs a{flex:none;padding:12px 18px;text-decoration:none;border:1px solid transparent;border-bottom:0}
+.tabs a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.notes{padding:0 max(4vw,16px)}
+.note{margin:14px 0 0;padding:12px 16px;border:1px solid var(--ink);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.note.soft{border-style:dashed}
+main{padding:28px max(4vw,16px) 64px}
+.view{display:none}.view.on{display:block}
+</style>
+<header>
+  <div class="top">
+    <div>
+      <div class="mono" style="color:var(--mut)">PRAXAGENTIC · BOT OVERSIGHT</div>
+      <h1 id="headline">Finding your bots…</h1>
+      <p class="lede" id="asat">Reading your Claude scheduled tasks and Microsoft 365 with your own sign-in. Read-only.</p>
+    </div>
+    <div class="acts"><span id="install"></span><span id="alerts"></span><button class="btn solid" id="refresh" type="button">Refresh now</button></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <nav class="tabs" aria-label="Views">
+    <a href="#map" data-v="map">Fleet map</a>
+    <a href="#architecture" data-v="architecture">Architecture</a>
+    <a href="#connections" data-v="connections">Connections</a>
+  </nav>
+</header>
+<div class="notes" id="notes"></div>
+
+<style>
+.tier{margin:0 0 34px}
+.tier h2{font:400 28px/1.1 var(--serif);margin:0 0 4px}
+.tier p.k{margin:0 0 14px;color:var(--mut)}
+.colh{display:grid;grid-template-columns:1fr minmax(220px,300px) 1fr;gap:16px;color:var(--mut);padding-bottom:6px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:1fr minmax(220px,300px) 1fr;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.side{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.side.in{justify-content:flex-end}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:5px 9px;border:1px solid var(--line);font-size:14px;line-height:1.3;max-width:100%}
+.chip.broken{border:2px dashed var(--ink);font-weight:600}
+.arrow{font-family:var(--mono);color:var(--mut)}
+.bot{display:block;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--ink);background:var(--bg);min-height:64px}
+.bot .n{font-weight:600;line-height:1.25}
+.bot .s{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--mut);margin-top:4px}
+.bot.failed,.bot.late{background:var(--ink);color:var(--bg)}.bot.failed .s,.bot.late .s{color:var(--bg)}
+.bot.paused{border:2px dashed var(--ink)}
+.bot.hidden{border:2px dotted var(--ink)}
+.bot.new{border-style:double;border-width:4px}
+@media(max-width:760px){.colh{display:none}.row{grid-template-columns:1fr}.side.in{justify-content:flex-start}.side::before{font-family:var(--mono);font-size:11px;color:var(--mut);width:100%}.side.in::before{content:'READS FROM'}.side.out::before{content:'PRODUCES AND SENDS'}}
+</style>
+<main>
+<section class="view" id="v-map" aria-label="Fleet map"></section>
+
+<style>
+.archwrap{overflow-x:auto;margin:0 calc(-1 * max(4vw,16px));padding:0 max(4vw,16px)}
+.arch{position:relative;min-width:1080px;background:#0A0A0A;color:#fff;padding:40px 40px 32px}
+.arch svg.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.arch .ttl{font:600 28px/1.1 var(--sans);letter-spacing:-.02em}
+.arch .sub{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:#A6A6A6;margin:6px 0 36px}
+.ar{display:grid;gap:56px;margin-bottom:64px;position:relative}
+.ar1{grid-template-columns:240px 1fr}.ar2{grid-template-columns:1fr 240px 1fr}
+.reg{position:relative;border:1px dashed #8C8C8C;padding:34px 16px 16px;display:flex;flex-wrap:wrap;gap:14px;align-content:flex-start}
+.reg>.rl{position:absolute;left:14px;top:10px;font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.08em}
+.reg.empty{opacity:.5}
+.nb{position:relative;z-index:1;width:190px;min-height:70px;padding:10px 12px;background:#fff;color:#0A0A0A;border:1px solid #fff;text-align:center;display:flex;flex-direction:column;justify-content:center;font-size:14px;line-height:1.25}
+.nb b{font-weight:600}.nb .s{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:#595959;margin-top:4px}
+button.nb{cursor:pointer}
+.nb.failed,.nb.late{border:3px solid #0A0A0A;outline:3px solid #fff;outline-offset:3px}.nb.failed .s,.nb.late .s{color:#0A0A0A;font-weight:500}
+.nb.paused{border:2px dashed #0A0A0A}.nb.hidden{border:2px dotted #0A0A0A}
+.slab{position:relative;z-index:1;align-self:center;padding:18px;background:#fff;color:#0A0A0A;border:6px double #0A0A0A;text-align:center}
+.slab b{font-size:18px}.slab .s{font-family:var(--mono);font-size:11px;color:#595959;margin-top:4px}
+.sys .nb{width:170px;min-height:56px}
+.wire{fill:none;stroke:#6E6E6E;stroke-width:1.2}
+.wire.tier{stroke:#BDBDBD;stroke-width:1.5}
+.wire.broken{stroke:#fff;stroke-width:2.5;stroke-dasharray:8 6}
+.wire.dim{opacity:.12}.wire.hl{stroke:#fff;stroke-width:2.2;opacity:1}
+.wl{font-family:var(--mono);font-size:11px;letter-spacing:.06em;fill:#fff}
+.wlb{fill:#0A0A0A}
+.key{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:#A6A6A6;margin-top:8px;line-height:1.7}
+</style>
+<section class="view" id="v-architecture" aria-label="Architecture diagram"></section>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--mut);padding:8px 10px 8px 0;border-bottom:2px solid var(--ink)}
+td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+tr.broken td{font-weight:500}
+tr.broken td:first-child{border-left:4px solid var(--ink);padding-left:10px}
+.fixes{background:var(--ink);color:var(--bg);padding:20px 24px;margin:0 0 28px}
+.fixes h2{font:400 28px/1.1 var(--serif);margin:0 0 10px}
+.fixes ol{margin:0;padding-left:22px}.fixes li{margin:6px 0}
+.how{margin-top:32px;border-top:2px solid var(--ink);padding-top:16px;color:var(--mut);max-width:80ch}
+.how h3{color:var(--ink);font:400 24px/1.1 var(--serif);margin:0 0 8px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}tr.broken td:first-child{border-left:0;padding-left:8em}}
+</style>
+<section class="view" id="v-connections" aria-label="Connections"></section>
+</main>
+
+<style>
+#detail{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);background:var(--bg);border-left:2px solid var(--ink);overflow-y:auto;padding:22px 24px 40px;transform:translateX(105%);transition:transform .2s;z-index:10}
+#detail.open{transform:none}
+#detail h2{font:400 34px/1.05 var(--serif);margin:10px 0 12px}
+.slabst{padding:12px 14px;border:1px solid var(--ink);margin-bottom:14px}
+.slabst.failed,.slabst.late{background:var(--ink);color:var(--bg)}
+dl{display:grid;grid-template-columns:8.5em 1fr;gap:6px 12px;margin:0 0 18px}
+dt{color:var(--mut)}dd{margin:0}
+#detail h3{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.08em;margin:20px 0 8px;color:var(--mut)}
+#detail ul{margin:0;padding-left:18px}#detail li{margin:4px 0}
+#detail pre{white-space:pre-wrap;font:12px/1.5 var(--mono);background:var(--soft);padding:12px;max-height:340px;overflow:auto}
+</style>
+<aside id="detail" aria-label="Bot detail" aria-hidden="true"></aside>
+
+<script>
+{
+const DEFAULT_REG={you:{name:'You',emails:[]},botNamePrefixes:[],githubOwners:[],tiers:[{match:'Board|Advisory',tier:'advisory'},{match:'Monitor|health|review',tier:'oversight'},{match:'brief|scan|manager',tier:'executive'}],services:[],externalBots:[],knownIssues:[]};
+const TIERS=[['advisory','Advisory'],['executive','Executive'],['oversight','Oversight'],['worker','Workers']];
+const ST={ok:'Ran OK',failed:'Failed',late:'Late',paused:'Paused',hidden:'Not visible',new:'Not run yet',ended:'Ended',running:'Running'};
+const CCR='Claude Code Remote',M365='Microsoft 365',CACHE='pbo-cache-v1';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=d=>d?new Date(d).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–';
+const ago=d=>{if(!d)return'never';const m=Math.round((Date.now()-new Date(d))/60000);if(m<60)return m+' min ago';const h=Math.round(m/60);return h<48?h+' h ago':Math.round(h/24)+' days ago'};
+let reg=DEFAULT_REG,mcp=null,model=null,raw=null,errs={},desktop=null,prevFailed=null,selected=null;
+
+/* ---------- reading ---------- */
+function blocks(res){const out=[];for(const b of (res?.content||[])){if(b.type!=='text')continue;try{const j=JSON.parse(b.text);Array.isArray(j)?out.push(...j):out.push(j)}catch(e){}}if(!out.length&&res?.payload&&typeof res.payload==='object')out.push(res.payload);return out}
+async function readTriggers(){const all=[];let cursor;for(let i=0;i<15;i++){const input={limit:10};if(cursor)input.cursor=cursor;const r=await mcp.callTool(CCR,'list_triggers',input);const p=r.payload&&typeof r.payload==='object'?r.payload:blocks(r)[0]||{};all.push(...(p.data||[]));if(!p.has_more||!p.next_cursor)break;cursor=p.next_cursor}return all}
+async function mailSearch(input){const r=await mcp.callTool(M365,'outlook_email_search',{offset:0,...input});return blocks(r).filter(m=>m&&m.subject!==undefined)}
+const isoDaysAgo=n=>{const d=new Date(Date.now()-n*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+async function load(){
+  $('#refresh').disabled=true;$('#refresh').textContent='Refreshing…';
+  errs={};const next={at:Date.now(),triggers:raw?.triggers||[],summaries:raw?.summaries||[],drafts:raw?.drafts??null,ext:raw?.ext||{}};
+  try{next.triggers=await readTriggers()}catch(e){errs.ccr=e}
+  try{next.summaries=(await mailSearch({query:'"[Agent summary]"',afterDateTime:isoDaysAgo(3),limit:25})).filter(m=>!/^re:/i.test(m.subject))}catch(e){errs.m365=e}
+  if(!errs.m365){
+    try{next.drafts=(await mailSearch({folderName:'Drafts',order:'newest',limit:25})).length}catch(e){}
+    for(const b of reg.externalBots){if(!b.evidence?.sender)continue;try{const m=await mailSearch({sender:b.evidence.sender,afterDateTime:isoDaysAgo(3),limit:5});next.ext[b.name]=m.sort((a,c)=>new Date(c.receivedDateTime)-new Date(a.receivedDateTime))[0]||null}catch(e){}}
+  }
+  if(!errs.ccr)raw=next;else raw={...next,stale:true};
+  try{localStorage.setItem(CACHE,JSON.stringify(raw))}catch(e){}
+  build();render();
+  $('#refresh').disabled=false;$('#refresh').textContent='Refresh now';
+}
+
+/* ---------- making sense of it ---------- */
+const human=c=>{if(!c)return'Runs only when started';const f=c.replace(/^CRON_TZ=\S+\s+/,'').split(/\s+/);if(f.length<5)return c;const[mi,h,dom,mo,dw]=f;const t=/^\d+$/.test(h)&&/^\d+$/.test(mi)?h.padStart(2,'0')+':'+mi.padStart(2,'0'):h+':'+mi;const D=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];if(dw==='*'&&dom==='*')return'Daily '+t;if(dw==='1-5')return'Weekdays '+t;if(/^\d$/.test(dw))return D[+dw]+' '+t;return c};
+function tierOf(name){for(const t of reg.tiers)if(new RegExp(t.match,'i').test(name))return t.tier;return'worker'}
+function short(n){let s=n;for(const p of reg.botNamePrefixes)if(s.startsWith(p+' '))s=s.slice(p.length+1);return s.split(/\s+[–-]\s+/)[0]}
+
+function parseLinks(p){
+  const L=[],seen=new Set(),add=l=>{const k=l.to+'|'+l.what;if(!seen.has(k)){seen.add(k);L.push(l)}};
+  const owners=new Set(reg.githubOwners);for(const m of p.matchAll(/github\.com\/([A-Za-z0-9-]+)\//g))owners.add(m[1]);
+  for(const m of p.matchAll(/\b([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9][A-Za-z0-9._-]{0,99})/g)){if(!owners.has(m[1]))continue;const r=(m[1]+'/'+m[2]).replace(/[.,;:]+$/,'');if(/\.md$/i.test(r))continue;add({to:'repo:'+r,label:r,what:'reads repo',dir:'in',kind:'repo'})}
+  const files=[...new Set([...p.matchAll(/([A-Za-z][A-Za-z0-9 .&\/'-]{1,60}?)\s+(01[A-Z0-9]{20,})/g)].map(m=>m[1].trim()))];
+  if(files.length||/OneDrive|sharepoint_/i.test(p))add({to:'brain',label:'Company Brain (OneDrive)',what:'reads and writes files',dir:'both',kind:'brain',files});
+  if(/outlook_email_search/.test(p))add({to:'mailbox',label:'Your mailbox',what:'reads email',dir:'in',kind:'mail'});
+  const you=reg.you.emails.map(e=>e.toLowerCase());
+  if(/outlook_send_mail/.test(p)){const to=[...new Set([...p.matchAll(/[\w.+-]+@[\w-]+\.[\w.-]+\w/g)].map(m=>m[0].toLowerCase()))];if(to.some(e=>you.includes(e)))add({to:'you',label:'You ('+reg.you.name+')',what:'summary email',dir:'out',kind:'you'})}
+  if(/outlook_create_draft|drafts? only|Outlook Drafts/i.test(p))add({to:'drafts',label:'Outlook Drafts',what:'leaves email drafts for you to send',dir:'out',kind:'mail'});
+  for(const s of reg.services)if(new RegExp(s.match,'i').test(p))add({to:'svc:'+s.name,label:s.name,what:'looks up',dir:'in',kind:'service'});
+  const outs=[...new Set([...p.matchAll(/"(YYYY-MM-DD - [^"]{3,120})"/g)].map(m=>m[1]))];
+  if(/Task Board/.test(p))outs.push('Note on the Task Board');
+  return{links:L,outputs:outs,files}
+}
+
+function build(){
+  const t=raw?.triggers||[];
+  const pre=reg.botNamePrefixes.length?t.filter(x=>reg.botNamePrefixes.some(p=>x.name.startsWith(p))):t;
+  const list=(pre.length?pre:t).filter(x=>!x.run_once_at||x.enabled);
+  const bots=list.map(x=>{
+    const p=x.derived_state?.prompt||'',lr=x.last_run;const{links,outputs,files}=parseLinks(p);
+    let st='new',problem='';
+    if(x.ended_reason)st='ended';
+    else if(!x.enabled||x.suspension_reason)st='paused';
+    else if(lr&&/FAILED/.test(lr.status)){st='failed';problem=(lr.failure_reason||'').replace('ROUTINE_RUN_FAILURE_REASON_','')}
+    else if(lr&&/RUNNING|STARTED/.test(lr.status))st='running';
+    else if(lr)st='ok';
+    if(x.enabled&&x.next_run_at&&Date.now()-new Date(x.next_run_at)>2*3600e3){st='late';problem='Should have run at '+fmt(x.next_run_at)}
+    if(st==='failed'&&/REPO_SETUP/.test(problem)){for(const l of links)if(l.kind==='repo'){l.broken=true;l.problem='A repo could not be attached when the run started';l.fix='Check Claude’s GitHub app can reach '+l.label+'; the next run retries by itself'}}
+    return{id:x.id,name:x.name,short:short(x.name),tier:tierOf(x.name),st,problem,schedule:human(x.cron_expression),next:x.enabled?x.next_run_at:null,last:lr,links,outputs,files,prompt:p,ext:false,conns:(x.mcp_connections||[]).map(c=>c.name.replace(/_/g,' '))}
+  });
+  for(const e of reg.externalBots){
+    const seen=raw?.ext?.[e.name];let st='hidden',problem='This page cannot see when it runs';
+    if(e.evidence?.sender){if(seen&&Date.now()-new Date(seen.receivedDateTime)<(e.expectEveryHours||26)*3600e3){st='ok';problem=''}else{st='late';problem='No email from '+e.evidence.sender+' in the last '+(e.expectEveryHours||26)+' hours'}}
+    const isRepo=r=>reg.githubOwners.some(o=>r.startsWith(o+'/'));
+    const links=[...(e.reads||[]).map(r=>isRepo(r)?{to:'repo:'+r,label:r,what:'reads repo',dir:'in',kind:'repo'}:{to:'ext:'+r,label:r,what:'reads',dir:'in',kind:'service'}),...(e.sends||[]).map(s=>/gregor|you/i.test(s)?{to:'you',label:'You ('+reg.you.name+')',what:s,dir:'out',kind:'you'}:{to:'ext:'+s,label:s,what:'sends',dir:'out',kind:'service'})];
+    bots.push({id:'ext-'+e.name,name:e.name,short:e.name,tier:e.tier||'worker',st,problem,schedule:'Outside Claude',runsOn:e.runsOn,ext:true,last:seen?{fired_at:seen.receivedDateTime,status:'EMAIL SEEN'}:null,links,outputs:[],files:[],prompt:'',summary:seen,conns:[]});
+  }
+  for(const k of reg.knownIssues){const re=new RegExp(k.botMatch,'i');for(const b of bots){if(!re.test(b.name))continue;let l=b.links.find(l=>l.label===k.link);if(!l){l={to:'svc:'+k.link,label:k.link,what:'looks up',dir:'in',kind:'service'};b.links.push(l)}Object.assign(l,{broken:true,problem:k.problem,fix:k.fix,since:k.since})}}
+  for(const m of raw?.summaries||[]){const g=/\[Agent summary\]\s*(.+?)\s+[–-]\s+[^:]*:\s*(GREEN|AMBER|RED)?/i.exec(m.subject||'');if(!g)continue;const who=g[1].toLowerCase();const b=bots.filter(b=>b.name.toLowerCase().includes(who)).sort((a,c)=>a.name.length-c.name.length)[0];if(b&&(!b.summary||new Date(m.receivedDateTime)>new Date(b.summary.receivedDateTime))){b.summary=m;b.rag=(g[2]||'').toUpperCase()}}
+  const sys=new Map();for(const b of bots)for(const l of b.links)if(!sys.has(l.to))sys.set(l.to,{key:l.to,label:l.label,kind:l.kind});
+  const all=bots.flatMap(b=>b.links.map(l=>({b,l})));
+  model={bots,sys,all,broken:all.filter(x=>x.l.broken),count:k=>bots.filter(b=>b.st===k).length};
+}
+
+/* ---------- drawing ---------- */
+const botBtn=(b,cls)=>`<button type="button" class="${cls} ${b.st}" data-bot="${esc(b.id)}"><span class="n"><b>${esc(b.short)}</b></span><div class="s">${b.st==='failed'||b.st==='late'?'✕ ':''}${esc(ST[b.st]).toUpperCase()}${b.rag?' · SAYS '+esc(b.rag):''} · ${esc(b.schedule).toUpperCase()}</div></button>`;
+const chip=l=>`<span class="chip${l.broken?' broken':''}" title="${esc(l.problem||l.what)}">${l.broken?'✕ ':''}${esc(l.label)}</span>`;
+
+function renderHead(){
+  const f=model.count('failed')+model.count('late'),br=model.broken.length;
+  $('#headline').textContent=f||br?`${f} bot${f===1?'':'s'} need${f===1?'s':''} attention · ${br} broken link${br===1?'':'s'}`:`All ${model.bots.length} bots ran as expected`;
+  $('#asat').textContent=raw?.at?`As at ${fmt(raw.at)}${raw.stale?' (could not refresh: showing the last data read)':''} · refreshes every 15 minutes · read-only, your own sign-in`:'No data yet.';
+  const s=[['Bots',model.bots.length],['Ran OK',model.count('ok')+model.count('running')],['Failed or late',f,f>0],['Paused',model.count('paused')],['Not visible',model.count('hidden')],['Broken links',br,br>0],['Drafts waiting',raw?.drafts==null?'–':raw.drafts>=25?'25+':raw.drafts]];
+  $('#stats').innerHTML=s.map(([k,v,bad])=>`<div class="stat${bad?' bad':''}"><b>${esc(v)}</b><span class="mono">${esc(k).toUpperCase()}</span></div>`).join('');
+}
+function renderNotes(){
+  const msg=(e,srv)=>{const c=e?.code;if(c==='needs_reauth')return`Reconnect ${srv} in claude.ai Settings → Connectors.`;if(c==='server_not_connected'||c==='selection_required')return`Add the ${srv} connector in claude.ai Settings → Connectors, then refresh.`;if(c==='not_in_manifest'||c==='blocked_by_policy')return`This page is not allowed to read ${srv} for you.`;if(c==='approval_required')return`This page needs your approval to read ${srv}.`;if(c==='held_export')return e.message||`Connectors cannot run on this page for you.`;return`Could not read ${srv} just now (${e?.message||c||'unknown error'}).`};
+  let h='';
+  if(!mcp)h+=`<div class="note">Live data needs this page to be open in Claude, signed in. ${raw?.at?'Showing the last data this browser read.':''}</div>`;
+  if(errs.ccr)h+=`<div class="note">${esc(msg(errs.ccr,CCR))} ${errs.ccr.code==='approval_required'?'<button class="btn" data-retry>Allow and retry</button>':''}</div>`;
+  if(errs.m365)h+=`<div class="note soft">${esc(msg(errs.m365,M365))} Bots still show; summary emails, drafts and Zoe cannot be checked. ${errs.m365.code==='approval_required'?'<button class="btn" data-retry>Allow and retry</button>':''}</div>`;
+  $('#notes').innerHTML=h;
+}
+function renderMap(){
+  let h='';
+  for(const[t,label]of TIERS){const bs=model.bots.filter(b=>b.tier===t);if(!bs.length)continue;
+    h+=`<div class="tier"><h2>${esc(label)}</h2><p class="k">${bs.length} bot${bs.length>1?'s':''}</p><div class="colh mono"><span style="text-align:right">READS FROM</span><span>BOT</span><span>PRODUCES AND SENDS</span></div>`;
+    for(const b of bs){const ins=b.links.filter(l=>l.dir!=='out'),outs=b.links.filter(l=>l.dir!=='in');
+      const prod=b.outputs.slice(0,2).map(o=>`<span class="chip">${esc(o.replace('YYYY-MM-DD - ',''))}</span>`).join('');
+      h+=`<div class="row"><div class="side in">${ins.map(chip).join('')||'<span class="arrow">–</span>'}<span class="arrow">→</span></div>${botBtn(b,'bot')}<div class="side out"><span class="arrow">→</span>${outs.map(chip).join('')}${prod}</div></div>`}
+    h+='</div>'}
+  $('#v-map').innerHTML=h||'<p>No bots found yet.</p>';
+}
+function renderArch(){
+  const reg_=(t,label)=>{const bs=model.bots.filter(b=>b.tier===t);return`<div class="reg${bs.length?'':' empty'}" data-tier="${t}"><span class="rl">${label.toUpperCase()}</span>${bs.map(b=>botBtn(b,'nb')).join('')||'<span class="s" style="color:#8C8C8C">none</span>'}</div>`};
+  const sys=[...model.sys.values()].filter(s=>s.key!=='you'&&s.key!=='brain');
+  const sysBroken=k=>model.broken.some(x=>x.l.to===k);
+  $('#v-architecture').innerHTML=`<div class="archwrap"><div class="arch" id="arch"><svg class="wires" id="wires" aria-hidden="true"></svg>
+  <div class="ttl">Praxagentic bot architecture</div><div class="sub">ALL BOTS AND HOW THEY CONNECT · AS AT ${esc(fmt(raw?.at)).toUpperCase()}</div>
+  <div class="ar ar1"><div class="slab" data-node="you"><b>You · ${esc(reg.you.name)}</b><div class="s">SUMMARIES · REPLIES · INBOX LINES</div></div>${reg_('advisory','Advisory')}</div>
+  <div class="ar ar2">${reg_('executive','Executive')}<div class="slab" data-node="brain"><b>Company Brain</b><div class="s">ONEDRIVE · TASK BOARD · INBOX · REGISTERS</div></div>${reg_('oversight','Oversight')}</div>
+  <div class="ar">${reg_('worker','Workers')}</div>
+  <div class="ar"><div class="reg sys" data-tier="systems"><span class="rl">SYSTEMS AND OUTSIDE SERVICES</span>${sys.map(s=>`<div class="nb${sysBroken(s.key)?' failed':''}" data-node="${esc(s.key)}"><b>${sysBroken(s.key)?'✕ ':''}${esc(s.label)}</b><div class="s">${esc(s.kind).toUpperCase()}</div></div>`).join('')}</div></div>
+  <div class="key">KEY: DOUBLE BORDER = YOU AND SHARED MEMORY · OUTER WHITE RING + ✕ = FAILED, LATE OR BROKEN · WHITE DASHED LINE = BROKEN LINK · DASHED BORDER = PAUSED · DOTTED = NOT VISIBLE TO THIS PAGE · HOVER A BOT TO TRACE ITS WIRES, CLICK FOR DETAIL</div></div></div>`;
+  requestAnimationFrame(drawWires);
+}
+function drawWires(){
+  const A=$('#arch'),S=$('#wires');if(!A||!A.offsetWidth)return;const o=A.getBoundingClientRect();
+  const R=el=>{const r=el.getBoundingClientRect();return{x:r.left-o.left,y:r.top-o.top,w:r.width,h:r.height}};
+  const node=k=>A.querySelector(`[data-node="${CSS.escape(k)}"]`),bot=id=>A.querySelector(`[data-bot="${CSS.escape(id)}"]`);
+  const path=(a,b)=>{let x1,y1,x2,y2,d;if(b.y>a.y+a.h){x1=a.x+a.w/2;y1=a.y+a.h;x2=b.x+b.w/2;y2=b.y;const m=(y2-y1)/2;d=`M${x1},${y1} C${x1},${y1+m} ${x2},${y2-m} ${x2},${y2}`}else if(b.y+b.h<a.y){x1=a.x+a.w/2;y1=a.y;x2=b.x+b.w/2;y2=b.y+b.h;const m=(y1-y2)/2;d=`M${x1},${y1} C${x1},${y1-m} ${x2},${y2+m} ${x2},${y2}`}else{const right=b.x>a.x;x1=right?a.x+a.w:a.x;y1=a.y+a.h/2;x2=right?b.x:b.x+b.w;y2=b.y+b.h/2;const m=(x2-x1)/2;d=`M${x1},${y1} C${x1+m},${y1} ${x2-m},${y2} ${x2},${y2}`}const c=d.match(/-?[\d.]+/g).map(Number),t=.72,u=1-t,bz=i=>u*u*u*c[i]+3*u*u*t*c[i+2]+3*u*t*t*c[i+4]+t*t*t*c[i+6];return{d,mx:(x1+x2)/2,my:(y1+y2)/2,lx:bz(0),ly:bz(1)}};
+  let h=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#BDBDBD"/></marker></defs>`,labels='';
+  const tr=(f,t,txt)=>{const a=A.querySelector(`[data-tier="${f}"]:not(.empty)`)||node(f),b=A.querySelector(`[data-tier="${t}"]:not(.empty)`)||node(t);if(!a||!b)return;const p=path(R(a),R(b));h+=`<path class="wire tier" d="${p.d}" marker-end="url(#ah)"/>`;labels+=`<rect class="wlb" x="${p.mx-txt.length*3.6-6}" y="${p.my-9}" width="${txt.length*7.2+12}" height="18"/><text class="wl" x="${p.mx}" y="${p.my+4}" text-anchor="middle">${esc(txt)}</text>`};
+  tr('advisory','executive','ADVICE');tr('executive','worker','TASKS');tr('oversight','you','RUN HEALTH');tr('oversight','worker','WATCHES EVERY RUN');
+  for(const{b,l}of model.all){const s=bot(b.id),t=node(l.to);if(!s||!t)continue;const p=path(R(s),R(t));h+=`<path class="wire${l.broken?' broken':''}" data-for="${esc(b.id)}" d="${p.d}"/>`;if(l.broken){const txt='✕';labels+=`<rect class="wlb" x="${p.lx-txt.length*3.6-6}" y="${p.ly-9}" width="${txt.length*7.2+12}" height="18"/><text class="wl" x="${p.lx}" y="${p.ly+4}" text-anchor="middle">${esc(txt)}</text>`}}
+  S.innerHTML=h+labels;
+}
+function renderConn(){
+  const rows=[...model.all].sort((a,b)=>(b.l.broken?1:0)-(a.l.broken?1:0)||a.b.short.localeCompare(b.b.short));
+  const fails=model.bots.filter(b=>b.st==='failed'||b.st==='late');
+  const fixes=[...model.broken.map(x=>`<li><b>${esc(x.b.short)} → ${esc(x.l.label)}</b>: ${esc(x.l.problem||'broken')}. ${esc(x.l.fix||'')}</li>`),...fails.filter(b=>!model.broken.some(x=>x.b===b)).map(b=>`<li><b>${esc(b.short)}</b>: ${esc(ST[b.st])}. ${esc(b.problem)}</li>`)];
+  $('#v-connections').innerHTML=(fixes.length?`<div class="fixes"><h2>Fix in this order</h2><ol>${fixes.join('')}</ol></div>`:'')+
+  `<div class="scroll"><table class="stack"><thead><tr><th>BOT</th><th>CONNECTS TO</th><th>WHAT FLOWS</th><th>STATUS</th><th>PROBLEM AND FIX</th></tr></thead><tbody>${rows.map(({b,l})=>`<tr class="${l.broken?'broken':''}"><td><a href="#connections" data-bot="${esc(b.id)}">${esc(b.short)}</a></td><td>${esc(l.label)}</td><td>${l.dir==='in'?'← ':l.dir==='out'?'→ ':'⇄ '}${esc(l.what)}</td><td>${l.broken?'✕ Broken':'OK'}</td><td>${l.broken?esc((l.problem||'')+'. '+(l.fix||'')):''}</td></tr>`).join('')}</tbody></table></div>
+  <div class="how"><h3>How this page finds your bots</h3><p>1. <b>Claude scheduled tasks</b>: every scheduled task on your account is a bot. Its schedule, on or paused, and last run come from Claude; what it connects to and produces is read from its own instructions. A new bot appears here by itself.</p><p>2. <b>Microsoft 365</b>: the “[Agent summary]” emails in your mailbox show what each bot reported, and your Outlook Drafts folder shows what is waiting for you to send.</p><p>3. <b>The bot register</b> (registry.json in the GitHub repo) lists bots that are not Claude scheduled tasks, such as Zoe, and known problems this page cannot detect, such as a website blocked by an admin setting.</p><p>Everything is read with your own sign-in. The page changes nothing.</p></div>`;
+}
+function openDetail(id){
+  const b=model.bots.find(x=>x.id===id);if(!b)return;selected=id;const D=$('#detail');
+  const sm=b.summary,lr=b.last;
+  D.innerHTML=`<button class="btn" type="button" data-close>Close</button><div class="mono" style="color:var(--mut);margin-top:14px">${esc(b.tier).toUpperCase()} · ${b.ext?'OUTSIDE CLAUDE':'CLAUDE SCHEDULED TASK'}</div><h2>${esc(b.short)}</h2>
+  <div class="slabst ${b.st}"><b>${b.st==='failed'||b.st==='late'?'✕ ':''}${esc(ST[b.st])}</b>${b.problem?' · '+esc(b.problem):''}</div>
+  <dl><dt>Full name</dt><dd>${esc(b.name)}</dd><dt>Schedule</dt><dd>${esc(b.runsOn||b.schedule)}</dd><dt>Last run</dt><dd>${lr?esc(fmt(lr.fired_at))+' ('+esc(ago(lr.fired_at))+')':'Never'}</dd><dt>Next run</dt><dd>${esc(fmt(b.next))}</dd>${b.rag?`<dt>Last summary</dt><dd>${esc(b.rag)}</dd>`:''}</dl>
+  <h3>CONNECTIONS</h3><ul>${b.links.map(l=>`<li>${l.broken?'<b>✕ ':''}${esc(l.label)}${l.broken?'</b>':''}: ${esc(l.what)}${l.broken?' · '+esc(l.problem||'')+'. '+esc(l.fix||''):''}</li>`).join('')||'<li>None found</li>'}</ul>
+  ${b.outputs.length?`<h3>PRODUCES</h3><ul>${b.outputs.map(o=>`<li>${esc(o)}</li>`).join('')}</ul>`:''}
+  ${b.files.length?`<h3>ONEDRIVE FILES IT USES</h3><ul>${b.files.map(o=>`<li>${esc(o)}</li>`).join('')}</ul>`:''}
+  <h3>LATEST EMAIL FROM THIS BOT</h3><p>${sm?esc(sm.subject)+'<br><span style="color:var(--mut)">'+esc(fmt(sm.receivedDateTime))+'</span>'+(/^https:\/\//.test(sm.webLink||'')?` · <a href="${esc(sm.webLink)}" target="_blank" rel="noopener">Open in Outlook</a>`:''):'None in the last 3 days.'}</p>
+  ${b.conns.length?`<h3>CONNECTORS IT CAN USE</h3><p>${b.conns.map(esc).join(', ')}</p>`:''}
+  ${b.prompt?`<details><summary>Its instructions</summary><pre>${esc(b.prompt)}</pre></details>`:''}
+  <p style="margin-top:20px"><a href="https://claude.ai/code" target="_blank" rel="noopener">Open Claude to change or run it</a></p>`;
+  D.classList.add('open');D.setAttribute('aria-hidden','false');D.querySelector('[data-close]').focus();
+}
+function closeDetail(){const D=$('#detail');D.classList.remove('open');D.setAttribute('aria-hidden','true');selected=null}
+function route(){const v=(location.hash||'#map').slice(1);const ok=['map','architecture','connections'].includes(v)?v:'map';for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id==='v-'+ok);for(const a of document.querySelectorAll('.tabs a')){if(a.dataset.v===ok)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}if(ok==='architecture')requestAnimationFrame(drawWires)}
+function render(){if(!model)return;renderHead();renderNotes();renderMap();renderArch();renderConn();route();if(selected)openDetail(selected);desk()}
+
+/* ---------- desktop app ---------- */
+function icon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#0A0A0A';g.fillRect(0,0,256,256);g.strokeStyle='#fff';g.lineWidth=10;const P=[[128,64],[64,176],[192,176]];g.beginPath();g.moveTo(...P[0]);g.lineTo(...P[1]);g.moveTo(...P[0]);g.lineTo(...P[2]);g.stroke();g.setLineDash([16,12]);g.beginPath();g.moveTo(...P[1]);g.lineTo(...P[2]);g.stroke();g.fillStyle='#fff';for(const[x,y]of P)g.fillRect(x-24,y-24,48,48);return c.toDataURL('image/png')}
+async function desk(){
+  if(!desktop)return;
+  if(!desktop.app){const st=await desktop.install?.state().catch(()=>'unavailable');const open=st==='installed'&&desktop.install.open;$('#install').innerHTML=open||st==='available'?`<button class="btn" type="button" id="inst">${open?'Open desktop app':'Install as desktop app'}</button>`:'';const i=$('#inst');if(i)i.onclick=()=>desktop.install[open?'open':'request']().catch(()=>{});return}
+  const bad=model.count('failed')+model.count('late'),br=model.broken.length;
+  desktop.app.dock.setBadge(bad+br?String(bad+br):'').catch(()=>{});
+  desktop.tray?.set({title:bad+br?`Bots ✕${bad+br}`:'Bots OK',toolTip:`${bad} failed or late, ${br} broken links`,click:()=>desktop.window.show()}).catch(()=>{});
+  const ps=await desktop.permissions?.state('notifications').catch(()=>'unavailable');
+  $('#alerts').innerHTML=ps==='prompt'?'<button class="btn" type="button" id="al">Turn on alerts</button>':'';const al=$('#al');if(al)al.onclick=()=>desktop.permissions.request(['notifications','menu-bar']).then(desk).catch(()=>{});
+  const now=new Set(model.bots.filter(b=>b.st==='failed'||b.st==='late').map(b=>b.id));
+  if(prevFailed&&ps==='granted')for(const id of now)if(!prevFailed.has(id)){const b=model.bots.find(x=>x.id===id);desktop.notification.show({body:`${b.short}: ${ST[b.st]}. ${b.problem}`.slice(0,300)}).catch(()=>{})}
+  prevFailed=now;
+}
+
+/* ---------- start ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('[data-bot]');if(t){e.preventDefault();openDetail(t.dataset.bot);return}if(e.target.closest('[data-close]'))closeDetail();if(e.target.closest('[data-retry]'))load()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDetail()});
+document.addEventListener('mouseover',e=>{const t=e.target.closest('.nb[data-bot]');for(const p of document.querySelectorAll('#wires path.wire:not(.tier)')){p.classList.toggle('hl',!!t&&p.dataset.for===t.dataset.bot);p.classList.toggle('dim',!!t&&p.dataset.for!==t.dataset.bot)}});
+window.addEventListener('hashchange',route);
+const ro=new ResizeObserver(()=>requestAnimationFrame(drawWires));ro.observe(document.body);
+$('#refresh').onclick=()=>load();
+(async()=>{
+  try{const r=await fetch('registry.json');if(r.ok)reg={...DEFAULT_REG,...await r.json()}}catch(e){}
+  try{raw=JSON.parse(localStorage.getItem(CACHE)||'null')}catch(e){}
+  if(raw){build();render()}
+  route();
+  if(!window.claude?.use){build();render();return}
+  claude.use('desktop').then(d=>{desktop=d;if(d?.app){d.app.dock.setIcon(icon()).catch(()=>{});d.window?.setOptions({width:1280,height:860}).catch(()=>{})}if(model)desk()}).catch(()=>{});
+  mcp=await claude.use('mcp');
+  if(!mcp){build();render();return}
+  await load();
+  setInterval(()=>{if(document.visibilityState==='visible')load()},15*60e3);
+})();
+}
+</script>
+</body>
+</html>

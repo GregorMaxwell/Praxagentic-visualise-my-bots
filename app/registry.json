@@ -1,0 +1,44 @@
+{
+  "about": "Bot register for the Praxagentic bot oversight page. Claude scheduled tasks are found automatically; list here only (1) bots that are NOT Claude scheduled tasks, (2) tier overrides, (3) GitHub owners whose repos the page should recognise, (4) outside services to recognise in bot instructions, and (5) known issues the page cannot detect by itself. Edit in GitHub, then ask Claude to republish the page.",
+  "you": { "name": "Gregor", "emails": ["gregor@praxagentic.com", "gregor@maxwellpartner.ai"] },
+  "botNamePrefixes": ["Maxwell", "Zoe", "Praxagentic"],
+  "githubOwners": ["Maxwell-Partners", "GregorMaxwell"],
+  "tiers": [
+    { "match": "Board|Advisory", "tier": "advisory" },
+    { "match": "Monitor|run health|Weekly review|performance", "tier": "oversight" },
+    { "match": "brief|Monday|scan|Project Manager|CEO|CTO|CMO|CFO|CRO", "tier": "executive" }
+  ],
+  "services": [
+    { "name": "FCA Register", "match": "FCA Register|register\\.fca\\.org\\.uk" },
+    { "name": "Companies House", "match": "Companies House" },
+    { "name": "Funder sites", "match": "Innovate UK|funder|grant portal" }
+  ],
+  "externalBots": [
+    {
+      "name": "Zoe – PA",
+      "tier": "worker",
+      "runsOn": "Outside Claude scheduled tasks (where: to confirm)",
+      "evidence": { "sender": "zoe@maxwellpartner.ai" },
+      "expectEveryHours": 26,
+      "reads": ["Shared inbox (info@)"],
+      "sends": ["Summary email to Gregor"]
+    },
+    {
+      "name": "Software Dev Team – build and review agents",
+      "tier": "worker",
+      "runsOn": "Not visible to this page (desktop app or another service: to confirm)",
+      "evidence": null,
+      "reads": ["Maxwell-Partners/Advisor-Ai-Assistant"],
+      "sends": ["Pull requests"]
+    }
+  ],
+  "knownIssues": [
+    {
+      "botMatch": "B2B",
+      "link": "FCA Register",
+      "since": "2026-12-10",
+      "problem": "Web access to the FCA Register is blocked by an organisation admin setting",
+      "fix": "An org admin allows register.fca.org.uk in Claude's network settings. Fallback agreed: Companies House."
+    }
+  ]
+}

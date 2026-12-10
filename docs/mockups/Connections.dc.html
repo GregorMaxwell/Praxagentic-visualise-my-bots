@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Connections and breakages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;family=Inter+Tight:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0A0A0A}a:hover{color:#595959}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{border-bottom:1px solid #DCDCDC;padding:12px 12px 12px 0;vertical-align:top;text-align:left}
+.t thead th{border-bottom:2px solid #0A0A0A}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1240px; box-sizing: border-box; padding: 40px 48px; background: #FFFFFF; font-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; color: #0A0A0A; display: flex; flex-direction: column; gap: 32px">
+
+<div style="display: flex; justify-content: space-between; align-items: center; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em">
+<a href="Main.dc.html" style="text-decoration: none">← FLEET MAP / CONNECTIONS</a>
+<span style="color: #595959; font-weight: 400">MOCKUP · SAMPLE DATA AS AT 16:30 · 10 DEC 2026</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 64px; line-height: 64px; letter-spacing: -0.01em">Connections, <i>broken first.</i></h1>
+<p style="margin: 0; max-width: 820px; font-size: 18px; line-height: 28px; color: #595959">Every link between a bot and a system it reads from or writes to. Broken and blocked links sit at the top with the one fix for each.</p>
+</div>
+
+<div style="display: flex; gap: 48px; align-items: flex-start">
+
+<div style="flex: 8 1 0; min-width: 0">
+<table class="t" style="width: 100%; font-size: 14px; line-height: 20px">
+<thead>
+<tr><th scope="col" style="width: 18%; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em">BOT</th><th scope="col" style="width: 22%; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em">CONNECTS TO</th><th scope="col" style="width: 9%; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em">WAY</th><th scope="col" style="width: 12%; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em">LAST SEEN</th><th scope="col" style="width: 17%; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em">STATUS</th><th scope="col" style="width: 22%; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em">FIX</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row" style="font-weight: 600">B2B Sales</th><td>GitHub · Agent-Operations</td><td>Reads</td><td style="font-family: 'IBM Plex Mono', ui-monospace, monospace">05:37 today</td><td style="font-weight: 600">✕ Broken</td><td>Access granted 16:28. Verify at 05:37</td></tr>
+<tr><th scope="row" style="font-weight: 600">Investor Relations</th><td>GitHub · Agent-Operations</td><td>Reads</td><td style="font-family: 'IBM Plex Mono', ui-monospace, monospace">06:07 today</td><td style="font-weight: 600">✕ Broken</td><td>Same fix. Verify at 06:07</td></tr>
+<tr><th scope="row" style="font-weight: 600">B2B Sales</th><td>Web · FCA Register</td><td>Reads</td><td style="font-family: 'IBM Plex Mono', ui-monospace, monospace">Never</td><td style="font-weight: 600">✕ Blocked</td><td>Admin allows web access</td></tr>
+<tr><th scope="row" style="font-weight: 600">Dev build agents</th><td>GitHub · access token</td><td>Reads, writes</td><td style="font-family: 'IBM Plex Mono', ui-monospace, monospace">10 Dec</td><td style="font-weight: 600">✕ Token invalid</td><td>Reissue token or switch off</td></tr>
+<tr><th scope="row" style="font-weight: 400">Dev PM email</th><td>GitHub · Main-Workspace</td><td>Reads</td><td style="font-family: 'IBM Plex Mono', ui-monospace, monospace">07:23 today</td><td>‖ Paused</td><td>Paused by you, 16:08</td></tr>
+<tr><th scope="row" style="font-weight: 400">Zoe PA</th><td>Outlook · mailbox, calendar</td><td>Reads, sends</td><td style="font-family: 'IBM Plex Mono', ui-monospace, monospace">Unknown</td><td>? Not visible</td><td>Bring into scheduled tasks</td></tr>
+<tr><th scope="row" style="font-weight: 400">Morning brief</th><td>OneDrive · Company Brain</td><td>Reads, writes</td><td style="font-family: 'IBM Plex Mono', ui-monospace, monospace">06:53 today</td><td>■ OK</td><td>–</td></tr>
+<tr><th scope="row" style="font-weight: 400">Monday scan</th><td>Web · competitor, funder sites</td><td>Reads</td><td style="font-family: 'IBM Plex Mono', ui-monospace, monospace">7 Dec</td><td>■ OK</td><td>–</td></tr>
+<tr><th scope="row" style="font-weight: 400">Performance review</th><td>OneDrive · Agents/Performance</td><td>Writes</td><td style="font-family: 'IBM Plex Mono', ui-monospace, monospace">6 Dec</td><td>■ OK</td><td>–</td></tr>
+<tr><th scope="row" style="font-weight: 400">All bots</th><td>Email · gregor@praxagentic.com</td><td>Sends</td><td style="font-family: 'IBM Plex Mono', ui-monospace, monospace">–</td><td>□ New</td><td>First summaries 11 Dec</td></tr>
+</tbody>
+</table>
+</div>
+
+<div style="flex: 4 1 0; min-width: 0; display: flex; flex-direction: column; gap: 32px">
+
+<div style="background: #0A0A0A; color: #FFFFFF; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em">FIX IN THIS ORDER</div>
+<div style="font-size: 16px; line-height: 24px">1. Confirm the Agent-Operations fix after tomorrow's 05:37 and 06:07 runs.</div>
+<div style="font-size: 16px; line-height: 24px">2. Allow FCA Register web access, so B2B can verify firms.</div>
+<div style="font-size: 16px; line-height: 24px">3. Reissue the Dev GitHub token, or switch the old Dev tasks off.</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="border-top: 2px solid #0A0A0A; padding-top: 8px; font-size: 18px; line-height: 24px; font-weight: 600">How this page knows</div>
+<div style="font-size: 14px; line-height: 20px"><b style="font-weight: 600">Claude scheduled tasks</b><br>Every bot, its schedule, each run and why it failed.</div>
+<div style="font-size: 14px; line-height: 20px"><b style="font-weight: 600">Microsoft 365</b><br>Files each bot wrote in OneDrive; summaries in Sent Items.</div>
+<div style="font-size: 14px; line-height: 20px"><b style="font-weight: 600">Agent Ops Monitor</b><br>Daily checks of GitHub repos and web sources it can't see directly.</div>
+<div style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; letter-spacing: 0.08em; color: #595959">READ-ONLY · YOUR OWN SIGN-IN · REFRESHES EVERY 15 MIN</div>
+</div>
+
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
