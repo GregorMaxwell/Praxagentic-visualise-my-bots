@@ -172,7 +172,7 @@ async function load(){
   try{next.summaries=(await mailSearch({query:'"[Agent summary]"',afterDateTime:isoDaysAgo(3),limit:25})).filter(m=>!/^re:/i.test(m.subject))}catch(e){errs.m365=e}
   if(!errs.m365){
     try{next.drafts=(await mailSearch({folderName:'Drafts',order:'newest',limit:25})).length}catch(e){}
-    for(const b of reg.externalBots){if(!b.evidence?.sender)continue;try{const m=await mailSearch({sender:b.evidence.sender,afterDateTime:isoDaysAgo(3),limit:5});next.ext[b.name]=m.sort((a,c)=>new Date(c.receivedDateTime)-new Date(a.receivedDateTime))[0]||null}catch(e){}}
+    for(const b of reg.externalBots){const ev=b.evidence;if(!ev?.sender&&!ev?.query)continue;try{const m=(await mailSearch(ev.sender?{sender:ev.sender,afterDateTime:isoDaysAgo(3),limit:5}:{query:'"'+ev.query+'"',afterDateTime:isoDaysAgo(3),limit:10})).filter(x=>!/^re:/i.test(x.subject||''));next.ext[b.name]=m.sort((a,c)=>new Date(c.receivedDateTime)-new Date(a.receivedDateTime))[0]||null}catch(e){}}
   }
   if(!errs.ccr)raw=next;else raw={...next,stale:true};
   try{localStorage.setItem(CACHE,JSON.stringify(raw))}catch(e){}
@@ -204,7 +204,8 @@ function parseLinks(p){
 function build(){
   const t=raw?.triggers||[];
   const pre=reg.botNamePrefixes.length?t.filter(x=>reg.botNamePrefixes.some(p=>x.name.startsWith(p))):t;
-  const list=(pre.length?pre:t).filter(x=>!x.run_once_at||x.enabled);
+  const old=(reg.hideIfRetiredDays||21)*864e5,hid=(reg.hide||[]).map(h=>new RegExp(h,'i'));
+  const list=(pre.length?pre:t).filter(x=>(!x.run_once_at||x.enabled)&&!hid.some(h=>h.test(x.name))&&(x.enabled||(x.last_run?.fired_at&&Date.now()-new Date(x.last_run.fired_at)<old)||(!x.last_run&&x.updated_at&&Date.now()-new Date(x.updated_at)<old)));
   const bots=list.map(x=>{
     const p=x.derived_state?.prompt||'',lr=x.last_run;const{links,outputs,files}=parseLinks(p);
     let st='new',problem='';
@@ -219,13 +220,13 @@ function build(){
   });
   for(const e of reg.externalBots){
     const seen=raw?.ext?.[e.name];let st='hidden',problem='This page cannot see when it runs';
-    if(e.evidence?.sender){if(seen&&Date.now()-new Date(seen.receivedDateTime)<(e.expectEveryHours||26)*3600e3){st='ok';problem=''}else{st='late';problem='No email from '+e.evidence.sender+' in the last '+(e.expectEveryHours||26)+' hours'}}
+    if(e.evidence?.sender||e.evidence?.query){const what=e.evidence.sender?'email from '+e.evidence.sender:'“'+e.evidence.query+'” email';if(seen&&Date.now()-new Date(seen.receivedDateTime)<(e.expectEveryHours||26)*3600e3){st='ok';problem=''}else{st=seen||!e.evidence.query?'late':'hidden';problem='No '+what+' in the last '+(e.expectEveryHours||26)+' hours'}}
     const isRepo=r=>reg.githubOwners.some(o=>r.startsWith(o+'/'));
     const links=[...(e.reads||[]).map(r=>isRepo(r)?{to:'repo:'+r,label:r,what:'reads repo',dir:'in',kind:'repo'}:{to:'ext:'+r,label:r,what:'reads',dir:'in',kind:'service'}),...(e.sends||[]).map(s=>/gregor|you/i.test(s)?{to:'you',label:'You ('+reg.you.name+')',what:s,dir:'out',kind:'you'}:{to:'ext:'+s,label:s,what:'sends',dir:'out',kind:'service'})];
     bots.push({id:'ext-'+e.name,name:e.name,short:e.name,tier:e.tier||'worker',st,problem,schedule:'Outside Claude',runsOn:e.runsOn,ext:true,last:seen?{fired_at:seen.receivedDateTime,status:'EMAIL SEEN'}:null,links,outputs:[],files:[],prompt:'',summary:seen,conns:[]});
   }
   for(const k of reg.knownIssues){const re=new RegExp(k.botMatch,'i');for(const b of bots){if(!re.test(b.name))continue;let l=b.links.find(l=>l.label===k.link);if(!l){l={to:'svc:'+k.link,label:k.link,what:'looks up',dir:'in',kind:'service'};b.links.push(l)}Object.assign(l,{broken:true,problem:k.problem,fix:k.fix,since:k.since})}}
-  for(const m of raw?.summaries||[]){const g=/\[Agent summary\]\s*(.+?)\s+[–-]\s+[^:]*:\s*(GREEN|AMBER|RED)?/i.exec(m.subject||'');if(!g)continue;const who=g[1].toLowerCase();const b=bots.filter(b=>b.name.toLowerCase().includes(who)).sort((a,c)=>a.name.length-c.name.length)[0];if(b&&(!b.summary||new Date(m.receivedDateTime)>new Date(b.summary.receivedDateTime))){b.summary=m;b.rag=(g[2]||'').toUpperCase()}}
+  for(const m of raw?.summaries||[]){const g=/\[Agent summary\]\s*(.+?)\s+[–-]\s+[^:]*:\s*(GREEN|AMBER|RED)?/i.exec(m.subject||'');if(!g)continue;let who=g[1];for(const[k,v]of Object.entries(reg.summaryNames||{}))if(who.toLowerCase().startsWith(k.toLowerCase()))who=v;who=who.toLowerCase();const b=bots.filter(b=>b.name.toLowerCase().includes(who)).sort((a,c)=>a.name.length-c.name.length)[0];if(b&&(!b.summary||new Date(m.receivedDateTime)>new Date(b.summary.receivedDateTime))){b.summary=m;b.rag=(g[2]||'').toUpperCase()}}
   const sys=new Map();for(const b of bots)for(const l of b.links)if(!sys.has(l.to))sys.set(l.to,{key:l.to,label:l.label,kind:l.kind});
   const all=bots.flatMap(b=>b.links.map(l=>({b,l})));
   model={bots,sys,all,broken:all.filter(x=>x.l.broken),count:k=>bots.filter(b=>b.st===k).length};
